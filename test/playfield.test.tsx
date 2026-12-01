@@ -85,6 +85,32 @@ test("launch and reset reuse the preview until controls change", () => {
   expect(steps.mock.calls.length).toBeGreaterThan(previewSteps);
 });
 
+test("draws the ready preview and the moving puck at its live pose", () => {
+  const context = canvasContext();
+  const translate = vi.spyOn(context, "translate");
+  const dash = vi.spyOn(context, "setLineDash");
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+  const props = { park, angle: 24, strength: 14, onReport: vi.fn(), paused: false };
+  const view = renderUI(<Playfield {...props} attempt={0} />);
+
+  expect(translate).toHaveBeenLastCalledWith(90, 321.5);
+  expect(dash).toHaveBeenCalledWith([5, 6]);
+
+  view.rerender(<Playfield {...props} attempt={1} />);
+  frame(0);
+  frame(16);
+
+  const [x, y] = translate.mock.lastCall ?? [];
+
+  expect(x).toBeCloseTo(93.19674311360043, 8);
+  expect(y).toBeCloseTo(320.0923400117323, 8);
+
+  dash.mockClear();
+  frame(36);
+  expect(dash).toHaveBeenCalledWith([]);
+  expect(dash).not.toHaveBeenCalledWith([5, 6]);
+});
+
 test("pause cancels drawing and physics; resume does not catch up paused time", () => {
   const context = canvasContext();
   const draws = vi.spyOn(context, "clearRect");

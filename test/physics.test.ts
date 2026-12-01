@@ -1,14 +1,14 @@
 import { basePark } from "@/park-layouts.ts";
 import { makeParks } from "@/parks.ts";
 import { describe, it, expect } from "vitest";
-import { createRun, launch, pointSegmentDistance, simulate, step } from "@/physics.ts";
+import { Run, pointSegmentDistance, simulate } from "@/physics.ts";
 
 describe("physics", () => {
   it("fixed-step Planck simulation reaches actual landing on all five parks", () => {
     for (const p of makeParks()) {
       const r = simulate(p, p.solution.angle, p.solution.strength);
       expect(r.status).toBe("landed");
-      expect(r.collected.size).toBe(3);
+      expect(r.ringCount).toBe(3);
     }
   });
 
@@ -32,23 +32,30 @@ describe("physics", () => {
   });
 
   it("launch validation and ready state guard reject corrupt input", () => {
-    const r = createRun(basePark(0));
-    expect(() => launch(r, NaN, 14)).toThrow(
+    const park = basePark(0);
+    const r = new Run(park);
+    const reference = new Run(park);
+
+    expect(() => r.launch(NaN, 14)).toThrow(
       "Launch angle or strength is outside the playable range.",
     );
-    expect(() => launch(r, 90, 14)).toThrow(
+    expect(() => r.launch(90, 14)).toThrow(
       "Launch angle or strength is outside the playable range.",
     );
-    launch(r, 24, 14);
-    const v = r.puck.getLinearVelocity().clone();
-    launch(r, 32, 16);
-    expect(r.puck.getLinearVelocity().x).toBe(v.x);
+    r.launch(24, 14);
+    reference.launch(24, 14);
+    r.launch(32, 16);
+    expect(() => r.launch(NaN, 14)).not.toThrow();
+
+    r.step();
+    reference.step();
+    expect(r.pose).toEqual(reference.pose);
   });
 
   it("finished simulations stop mutating", () => {
     const r = simulate(makeParks()[0], 24, 14);
     const t = r.time;
-    step(r);
+    r.step();
     expect(r.time).toBe(t);
   });
 });
