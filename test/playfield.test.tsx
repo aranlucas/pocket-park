@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render as renderUI } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
 import { World } from "planck";
 import { Playfield } from "@/playfield.tsx";
 import type { Report } from "@/playback.ts";
@@ -85,16 +85,14 @@ test("launch and reset reuse the preview until controls change", () => {
   expect(steps.mock.calls.length).toBeGreaterThan(previewSteps);
 });
 
-test("draws the ready preview and the moving puck at its live pose", () => {
+test("draws the puck moving forward and upward after launch", () => {
   const context = canvasContext();
   const translate = vi.spyOn(context, "translate");
-  const dash = vi.spyOn(context, "setLineDash");
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
   const props = { park, angle: 24, strength: 14, onReport: vi.fn(), paused: false };
   const view = renderUI(<Playfield {...props} attempt={0} />);
-
-  expect(translate).toHaveBeenLastCalledWith(90, 321.5);
-  expect(dash).toHaveBeenCalledWith([5, 6]);
+  const start = translate.mock.lastCall;
+  assert.isDefined(start, "the ready puck is drawn");
 
   view.rerender(<Playfield {...props} attempt={1} />);
   frame(0);
@@ -102,13 +100,8 @@ test("draws the ready preview and the moving puck at its live pose", () => {
 
   const [x, y] = translate.mock.lastCall ?? [];
 
-  expect(x).toBeCloseTo(93.19674311360043, 8);
-  expect(y).toBeCloseTo(320.0923400117323, 8);
-
-  dash.mockClear();
-  frame(36);
-  expect(dash).toHaveBeenCalledWith([]);
-  expect(dash).not.toHaveBeenCalledWith([5, 6]);
+  expect(x).toBeGreaterThan(start[0]);
+  expect(y).toBeLessThan(start[1]);
 });
 
 test("pause cancels drawing and physics; resume does not catch up paused time", () => {

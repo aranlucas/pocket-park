@@ -1,7 +1,7 @@
 import { basePark } from "@/park-layouts.ts";
 import { makeParks } from "@/parks.ts";
 import { describe, it, expect } from "vitest";
-import { Run, pointSegmentDistance, simulate } from "@/physics.ts";
+import { Run, simulate } from "@/physics.ts";
 
 describe("physics", () => {
   it("fixed-step Planck simulation reaches actual landing on all five parks", () => {
@@ -26,9 +26,16 @@ describe("physics", () => {
     expect(simulate(makeParks()[0], 70, 8).status).toBe("missed");
   });
 
-  it("rings use swept distance so fast frames cannot tunnel", () => {
-    expect(pointSegmentDistance({ x: 5, y: 1 }, { x: 0, y: 1 }, { x: 10, y: 1 })).toBe(0);
-    expect(pointSegmentDistance({ x: 15, y: 1 }, { x: 0, y: 1 }, { x: 10, y: 1 })).toBe(5);
+  it("collects a ring passed between the start and end of a step", () => {
+    // This ring's collection radius intersects the middle of the first flight segment
+    // and excludes both endpoints on a shallow, gravity-free launch at maximum strength.
+    const park = { ...basePark(0), gravity: 0, lines: [], rings: [{ x: 2.03, y: 2.103 }] };
+    const run = new Run(park);
+
+    run.launch(5, 22);
+    expect(run.ringCount).toBe(0);
+    run.step();
+    expect(run.ringCount).toBe(1);
   });
 
   it("launch validation and ready state guard reject corrupt input", () => {

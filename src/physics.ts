@@ -19,7 +19,7 @@ export interface RunView {
   readonly hasCollectedRing: (index: number) => boolean;
 }
 
-export function pointSegmentDistance(p: XY, a: XY, b: XY) {
+function pointSegmentDistance(p: XY, a: XY, b: XY) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
 
