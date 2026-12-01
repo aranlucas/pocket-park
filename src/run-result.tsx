@@ -50,7 +50,10 @@ export function RunResult({ state, paused, hasNext, totalRings, best, onNext }: 
         ))}
       </span>
       <p>{statusMessage(state, paused, totalRings)}</p>
-      <span className="best">Best: {best ? `${best.time.toFixed(2)}s` : "—"}</span>
+      <div className="run-times">
+        {state.status === "landed" && <strong>This run: {state.time.toFixed(2)}s</strong>}
+        <span className="best">Best: {best ? `${best.time.toFixed(2)}s` : "—"}</span>
+      </div>
       {state.status === "landed" && hasNext && (
         <button type="button" className="next" onClick={onNext}>
           Next park

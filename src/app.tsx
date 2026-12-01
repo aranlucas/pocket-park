@@ -186,6 +186,7 @@ export default function App() {
             Launch angle <strong>{angle}°</strong>
             <input
               aria-label="Launch angle"
+              aria-valuetext={`${angle} degrees`}
               type="range"
               min={LAUNCH_ANGLE.min}
               max={LAUNCH_ANGLE.max}
@@ -262,7 +263,7 @@ export default function App() {
           onNext={() => changePark(level + 1)}
         />
         <footer>
-          <div className="parks" aria-label="Choose park">
+          <div className="parks" role="group" aria-label="Choose park">
             {parks.map((p, i) => (
               <button
                 type="button"
