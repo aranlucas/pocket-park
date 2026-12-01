@@ -1,4 +1,4 @@
-import { FIXED_TIME_STEP, step } from "./physics";
+import { FIXED_TIME_STEP } from "./physics";
 import type { Run, Status } from "./physics";
 
 export type Report = { status: Status; rings: number; time: number };
@@ -15,7 +15,9 @@ interface Clock {
   accumulator: number;
 }
 
-function advance(run: Run, clock: Clock, timestamp: number): void {
+type PlaybackRun = Pick<Run, "status" | "time" | "ringCount" | "step">;
+
+function advance(run: PlaybackRun, clock: Clock, timestamp: number): void {
   const previous = clock.previous;
   clock.previous = timestamp;
 
@@ -26,13 +28,13 @@ function advance(run: Run, clock: Clock, timestamp: number): void {
   clock.accumulator += Math.min(0.05, Math.max(0, (timestamp - previous) / 1000));
 
   while (clock.accumulator >= FIXED_TIME_STEP && run.status === "rolling") {
-    step(run);
+    run.step();
     clock.accumulator -= FIXED_TIME_STEP;
   }
 }
 
 export function startPlayback(
-  run: Run,
+  run: PlaybackRun,
   draw: () => void,
   report: (value: Report) => void,
   initiallyPaused: boolean,
@@ -45,11 +47,11 @@ export function startPlayback(
   let reportedStatus: Status | undefined;
 
   function notify() {
-    if (run.collected.size === reportedRings && run.status === reportedStatus) {
+    if (run.ringCount === reportedRings && run.status === reportedStatus) {
       return;
     }
 
-    reportedRings = run.collected.size;
+    reportedRings = run.ringCount;
     reportedStatus = run.status;
     report({ status: run.status, rings: reportedRings, time: run.time });
   }

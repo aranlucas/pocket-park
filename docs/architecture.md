@@ -6,9 +6,9 @@ Physics stays independent of React and browser storage so the same Planck simula
 
 Simulation lives in [src/physics.ts](../src/physics.ts); geometry types and the park catalog live in [src/park-layouts.ts](../src/park-layouts.ts). Shared playable bounds live in [src/rules.ts](../src/rules.ts). Integration relies on these contracts:
 
-- `basePark` returns a fresh layout without rings; [makeParks](../src/parks.ts) derives rings from each canonical trajectory. Treat the supplied park geometry as immutable for the lifetime of a run: `createRun` retains it rather than cloning it.
-- `launch` accepts finite angles 5–70 and strengths 8–22. Invalid input throws only for a ready run; repeat launches are ignored.
-- `step` advances rolling runs at the shared 120 Hz fixed step. Ready and terminal runs do not mutate. `simulate` uses the same step and launch validation, with a bounded synchronous loop.
+- `basePark` returns a fresh layout without rings. [makeParks](../src/parks.ts) derives rings from each canonical trajectory. Supply stable park geometry for the lifetime of a `Run`, which retains it by reference.
+- `Run.launch` accepts finite angles 5–70 and strengths 8–22. Invalid input throws only for a ready run. Repeat launches are ignored.
+- `Run.step` advances rolling runs at the shared 120 Hz fixed step. Ready and terminal runs do not mutate. `simulate` uses the same step and launch validation with a bounded synchronous loop.
 - Ring collection uses distance to the swept segment between positions so fast movement cannot skip rings. Landing requires every ring and at least 0.3 seconds below speed 1.5 inside the goal. Leaving the goal or reaching that speed resets the rest timer. Landing takes precedence over a bounds/time failure on the same step.
 
 ## Playback and rendering
@@ -17,7 +17,7 @@ Simulation lives in [src/physics.ts](../src/physics.ts); geometry types and the 
 
 `setPaused` cancels the frame; resume establishes a fresh clock baseline without counting paused wall time. Active catch-up is capped at 50 ms per frame, retaining the sub-step fraction. `dispose` permanently cancels playback and is safe to repeat. Replacement or unmount must dispose the previous controller, including under React StrictMode.
 
-[Playfield](../src/playfield.tsx) caches previews by park and launch controls. Launch, reset and pause should reuse that simulation. Keep [rendering](../src/renderer.ts) free of simulation mutation; the visible terrain must match the collision fixtures.
+[Playfield](../src/playfield.tsx) caches previews by park and launch controls. Launch, reset and pause should reuse that simulation. [Rendering](../src/renderer.ts) receives a read-only `RunView` with the pose, trail, terrain and ring state. The simulation owns the Planck world and body. The visible terrain uses the same geometry as the collision fixtures.
 
 ## Persistence
 

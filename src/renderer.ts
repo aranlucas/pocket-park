@@ -1,4 +1,4 @@
-import type { Run } from "./physics";
+import type { RunView } from "./physics";
 import type { XY } from "./park-layouts";
 
 const W = 960;
@@ -70,8 +70,8 @@ function drawBackground(ctx: CanvasRenderingContext2D) {
   ctx.fill();
 }
 
-function drawTerrain(ctx: CanvasRenderingContext2D, run: Run) {
-  for (const l of run.park.lines) {
+function drawTerrain(ctx: CanvasRenderingContext2D, run: RunView) {
+  for (const l of run.lines) {
     ctx.fillStyle = l.color === "ramp" ? "#817491" : "#948895";
     ctx.beginPath();
     ctx.moveTo(x(l.a.x), y(l.a.y));
@@ -90,7 +90,7 @@ function drawTerrain(ctx: CanvasRenderingContext2D, run: Run) {
   }
 }
 
-function drawPath(ctx: CanvasRenderingContext2D, run: Run, preview: XY[]) {
+function drawPath(ctx: CanvasRenderingContext2D, run: RunView, preview: readonly Readonly<XY>[]) {
   const path = run.trail.length ? run.trail : preview;
   ctx.strokeStyle = run.trail.length ? "#fff2c6" : "#b9aed0";
   ctx.globalAlpha = run.trail.length ? 0.7 : 0.5;
@@ -111,9 +111,9 @@ function drawPath(ctx: CanvasRenderingContext2D, run: Run, preview: XY[]) {
   ctx.globalAlpha = 1;
 }
 
-function drawRings(ctx: CanvasRenderingContext2D, run: Run) {
-  for (const [i, r] of run.park.rings.entries()) {
-    const done = run.collected.has(i);
+function drawRings(ctx: CanvasRenderingContext2D, run: RunView) {
+  for (const [i, r] of run.rings.entries()) {
+    const done = run.hasCollectedRing(i);
     const cx = x(r.x);
     const cy = y(r.y);
 
@@ -158,14 +158,13 @@ function drawGoal(ctx: CanvasRenderingContext2D) {
   ctx.fill();
 }
 
-function drawPuck(ctx: CanvasRenderingContext2D, run: Run) {
-  const p = run.puck.getPosition();
+function drawPuck(ctx: CanvasRenderingContext2D, p: RunView["pose"]) {
   const cx = x(p.x);
   const cy = y(p.y);
 
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(-run.puck.getAngle());
+  ctx.rotate(-p.angle);
   ctx.fillStyle = "#fff2c6";
   ctx.beginPath();
   ctx.arc(0, 0, 9, 0, Math.PI * 2);
@@ -190,11 +189,15 @@ function drawPuck(ctx: CanvasRenderingContext2D, run: Run) {
   ctx.restore();
 }
 
-export function render(ctx: CanvasRenderingContext2D, run: Run, preview: XY[] = []) {
+export function render(
+  ctx: CanvasRenderingContext2D,
+  run: RunView,
+  preview: readonly Readonly<XY>[] = [],
+) {
   drawBackground(ctx);
   drawTerrain(ctx, run);
   drawPath(ctx, run, preview);
   drawRings(ctx, run);
   drawGoal(ctx);
-  drawPuck(ctx, run);
+  drawPuck(ctx, run.pose);
 }

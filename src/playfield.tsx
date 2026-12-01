@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createRun, launch, simulate } from "./physics";
+import { Run, simulate } from "./physics";
 import type { Park } from "./park-layouts";
 import { startPlayback } from "./playback";
 import type { Playback, Report } from "./playback";
@@ -34,10 +34,10 @@ export function Playfield({ park, angle, strength, attempt, paused, onReport }: 
       return;
     }
 
-    const run = createRun(park);
+    const run = new Run(park);
 
     if (attempt > 0) {
-      launch(run, angle, strength);
+      run.launch(angle, strength);
     }
 
     const active = startPlayback(
