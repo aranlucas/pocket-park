@@ -9,13 +9,15 @@ Adjust launch angle and push, inspect the dotted physical preview, then Take the
 Requires **Node 24.8+** and **pnpm 12.14.0** (see [package.json](package.json)). No account, key, model download or external service is needed.
 
 ```sh
-pnpm install --frozen-lockfile --ignore-scripts
+pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
 Open the URL printed by the dev command: normally **https://pocket-park.localhost**, with a branch subdomain in linked worktrees. The command uses [Portless](https://github.com/vercel-labs/portless); its first run may ask for `sudo` to bind port 443 and trust a local certificate.
 
 ## Verification and offline preview
+
+Installation enables the Git hooks. The pre-commit hook lints and formats staged files. The pre-push hook runs `pnpm run check`.
 
 ```sh
 pnpm run check
