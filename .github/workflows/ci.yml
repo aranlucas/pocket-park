@@ -69,8 +69,8 @@ jobs:
           ]), failures
           PYCODE
 
-      - name: Install Chromium
-        run: pnpm exec e2e-web install chromium --with-deps
+      - name: Install Chromium headless shell
+        run: pnpm run test:browser:install --with-deps
 
       - name: Browser journeys
         run: pnpm exec e2e run --reporter list,junit

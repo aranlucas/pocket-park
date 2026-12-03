@@ -40,3 +40,14 @@ Planck supplies Box2D-derived collisions and fixed stepping without importing it
 - [Project license](LICENSE)
 
 CI also runs deterministic browser journeys with pinned `e2e` and `@e2e-dev/web` against the production preview. These tests require no model or credentials; reports and failure artifacts are uploaded as `reliability-evidence`. See [the behavior audit](docs/reliability-audit.md) for findings and coverage limits.
+
+To run the browser journeys locally on Linux, use the Node version in [.node-version](.node-version) and run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run test:browser:install --with-deps
+E2E_TELEMETRY_DISABLED=1 pnpm exec e2e run --reporter list,junit
+```
+
+On macOS, omit `--with-deps`. The install command uses the Playwright CLI bundled with the pinned browser engine. Reports are written to `.e2e/`; the runner starts and stops its own production preview.
