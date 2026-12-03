@@ -33,14 +33,21 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
           require-lockfile: true
 
-      - name: Lint
-        run: pnpm run lint && pnpm run format:check
+      - name: Check source and install Chromium
+        run: |
+          pnpm run test:browser:install --with-deps &
+          chromium_pid=$!
 
-      - name: Test
-        run: pnpm run test
+          check_status=0
+          pnpm run check || check_status=$?
 
-      - name: Build
-        run: pnpm run build
+          chromium_status=0
+          wait "$chromium_pid" || chromium_status=$?
+
+          if (( check_status != 0 || chromium_status != 0 )); then
+            printf 'Source checks exited %s, Chromium installation exited %s\n' "$check_status" "$chromium_status"
+            exit 1
+          fi
 
       - name: Prove regressions on the pre-fix source
         env:
@@ -66,9 +73,6 @@ jobs:
               'only a landed run offers the next park, and the last park shows completion',
           ]), failures
           PYCODE
-
-      - name: Install Chromium headless shell
-        run: pnpm run test:browser:install --with-deps
 
       - name: Browser journeys
         run: pnpm exec e2e run --reporter list,junit
