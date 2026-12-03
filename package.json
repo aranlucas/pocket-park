@@ -8,6 +8,7 @@
     "dev": "portless run vite",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
     "test": "vitest run",
+    "test:browser:install": "node_modules/@e2e-dev/web/node_modules/.bin/playwright-core install chromium --only-shell",
     "build": "pnpm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "check": "pnpm run lint && pnpm run test && pnpm run build",
