@@ -19,11 +19,10 @@ Open the URL printed by the dev command: normally **https://pocket-park.localhos
 
 ```sh
 pnpm run check
-pnpm run format:check
 pnpm run preview
 ```
 
-`check` runs lint, Vitest, TypeScript checks and a production build; CI also checks formatting. Tests exercise real Planck physics and React lifecycle behavior with jsdom and a canvas command recorder, not browser pixels.
+The `check` command runs the same lint, formatting, Vitest, TypeScript and production build checks as CI. The unit tests exercise real Planck physics and React lifecycle behavior with jsdom and a canvas command recorder.
 
 The production build generates a service worker. After a successful load and activation at the preview origin, the app can reopen there without a network connection, subject to browser storage and service-worker availability. Dev mode does not install the offline cache. Registration failure is silent; test activation, updates and disconnected reload in a browser before relying on offline support.
 
