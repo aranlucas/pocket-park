@@ -1,5 +1,4 @@
 import type { RunView } from "./physics";
-import type { XY } from "./park-layouts";
 
 const W = 960;
 
@@ -90,12 +89,15 @@ function drawTerrain(ctx: CanvasRenderingContext2D, run: RunView) {
   }
 }
 
-function drawPath(ctx: CanvasRenderingContext2D, run: RunView, preview: readonly Readonly<XY>[]) {
-  const path = run.trail.length ? run.trail : preview;
-  ctx.strokeStyle = run.trail.length ? "#fff2c6" : "#b9aed0";
-  ctx.globalAlpha = run.trail.length ? 0.7 : 0.5;
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash(run.trail.length ? [] : [5, 6]);
+function drawPath(
+  ctx: CanvasRenderingContext2D,
+  path: RunView["trail"],
+  kind: "previous" | "preview" | "current",
+) {
+  ctx.strokeStyle = kind === "previous" ? "#f59383" : "#fff2c6";
+  ctx.globalAlpha = kind === "current" ? 0.9 : 0.8;
+  ctx.lineWidth = 2;
+  ctx.setLineDash(kind === "previous" ? [14, 7] : kind === "preview" ? [4, 6] : []);
   ctx.beginPath();
 
   for (const [i, p] of path.entries()) {
@@ -192,11 +194,22 @@ function drawPuck(ctx: CanvasRenderingContext2D, p: RunView["pose"]) {
 export function render(
   ctx: CanvasRenderingContext2D,
   run: RunView,
-  preview: readonly Readonly<XY>[] = [],
+  preview: RunView["trail"] = [],
+  previousTrail?: RunView["trail"],
 ) {
   drawBackground(ctx);
   drawTerrain(ctx, run);
-  drawPath(ctx, run, preview);
+
+  if (previousTrail) {
+    drawPath(ctx, previousTrail, "previous");
+  }
+
+  if (run.trail.length) {
+    drawPath(ctx, run.trail, "current");
+  } else {
+    drawPath(ctx, preview, "preview");
+  }
+
   drawRings(ctx, run);
   drawGoal(ctx);
   drawPuck(ctx, run.pose);

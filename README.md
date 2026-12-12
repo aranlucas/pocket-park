@@ -4,6 +4,8 @@ One push, three rings, a soft landing. A tiny momentum puzzle with five parks an
 
 Adjust launch angle and push, inspect the dotted physical preview, then Take the line. Collect all rings and rest in the bowl. Pause, restart, undo a tweak, or use a reference hint; try another park and keep a local best time.
 
+After a launch finishes, adjust the controls to compare the new preview with the previous flight in coral dashes. **Restore** brings back the previous angle and push without launching. **Undo tweak** reverses the restore. Comparisons clear when you change parks or reload.
+
 ## Local development
 
 Requires **Node 24.8+** and **pnpm 12.14.0** (see [package.json](package.json)). No account, key, model download or external service is needed.

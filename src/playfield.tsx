@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Run, simulate } from "./physics";
+import type { RunView } from "./physics";
 import type { Park } from "./park-layouts";
 import { startPlayback } from "./playback";
 import type { Playback, Report } from "./playback";
@@ -11,10 +12,19 @@ interface PlayfieldProps {
   readonly strength: number;
   readonly attempt: number;
   readonly paused: boolean;
-  readonly onReport: (r: Report) => void;
+  readonly previousTrail?: RunView["trail"];
+  readonly onReport: (r: Report, trail?: RunView["trail"]) => void;
 }
 
-export function Playfield({ park, angle, strength, attempt, paused, onReport }: PlayfieldProps) {
+export function Playfield({
+  park,
+  angle,
+  strength,
+  attempt,
+  paused,
+  previousTrail,
+  onReport,
+}: PlayfieldProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const report = useRef(onReport);
   const stopped = useRef(paused);
@@ -42,8 +52,8 @@ export function Playfield({ park, angle, strength, attempt, paused, onReport }: 
 
     const active = startPlayback(
       run,
-      () => render(ctx, run, run.status === "ready" ? preview : []),
-      (value) => report.current(value),
+      () => render(ctx, run, run.status === "ready" ? preview : [], previousTrail),
+      (value) => report.current(value, run.trail),
       stopped.current,
     );
 
@@ -53,7 +63,7 @@ export function Playfield({ park, angle, strength, attempt, paused, onReport }: 
       active.dispose();
       playback.current = null;
     };
-  }, [park, angle, strength, attempt, preview]);
+  }, [park, angle, strength, attempt, preview, previousTrail]);
 
   return (
     <canvas

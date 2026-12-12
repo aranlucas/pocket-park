@@ -98,7 +98,7 @@ header p {
 main {
   flex: 1;
   display: grid;
-  grid-template-rows: minmax(220px, 1fr) auto auto auto;
+  grid-template-rows: minmax(220px, 1fr);
   min-height: min-content;
 }
 .scene {
@@ -114,6 +114,32 @@ main {
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
+}
+.comparison,
+.line-summary,
+.line-summary strong {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.comparison {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.line-summary strong {
+  gap: 8px;
+  color: var(--coral);
+}
+.line-summary strong::before {
+  content: "";
+  width: 32px;
+  border-top: 2px dashed currentColor;
+}
+.comparison button {
+  margin-left: auto;
+  font-size: 13px;
 }
 .controls {
   border-top: 1px solid var(--line);
@@ -345,11 +371,29 @@ footer small {
   }
   main {
     flex: none;
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto;
   }
   .scene {
     min-height: 160px;
     aspect-ratio: 960 / 450;
+  }
+  .comparison {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .line-summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 10px;
+  }
+  .line-summary strong {
+    grid-row: span 2;
+  }
+  .line-summary strong::before {
+    width: 22px;
+  }
+  .comparison button {
+    padding: 8px 10px;
   }
   .controls {
     gap: 6px 16px;
