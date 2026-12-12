@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Playfield } from "./playfield";
 import type { RunView } from "./physics";
 import type { Report } from "./playback";
 import { makeParks } from "./parks";
 import { PROGRESS_STORE, readProgress, writeProgress } from "./progress";
-import type { Progress } from "./progress";
+import type { Progress, ProgressEntry } from "./progress";
 import { LAUNCH_ANGLE, PUSH_STRENGTH } from "./rules";
 import { RunResult } from "./run-result";
 
@@ -30,30 +30,68 @@ function compare(lines: FinishedLine[], status: Report["status"], angle: number,
   return { previous, previousTrail: sameLaunch ? undefined : previous?.trail };
 }
 
-interface InitialState {
+interface Records {
+  unreadable?: boolean;
   best: Progress;
-  notice: string;
+  stored: string | null | undefined;
 }
 
-function initial(): InitialState {
+function loadRecords(previous?: Records): Records {
+  let stored: string | null | undefined;
+
   try {
-    return {
-      best: readProgress(localStorage.getItem(PROGRESS_STORE)),
-      notice: "",
-    } satisfies InitialState;
+    stored = localStorage.getItem(PROGRESS_STORE);
+
+    // Keep in-memory scores after a failed write until storage actually changes.
+    if (previous?.stored === stored) {
+      return previous;
+    }
+
+    return { best: readProgress(stored), stored };
   } catch {
     return {
-      best: {},
-      notice: "Saved records were unreadable. Your parks are ready for a fresh line.",
-    } satisfies InitialState;
+      best: stored === undefined && previous ? previous.best : {},
+      stored,
+      unreadable: true,
+    };
   }
+}
+
+function recordLanding(previous: Records, level: number, entry: ProgressEntry): Records {
+  const latest = loadRecords(previous);
+  const current = latest.best[level];
+
+  if (current && current.time <= entry.time) {
+    return latest;
+  }
+
+  const best = { ...latest.best, [level]: entry };
+
+  if (latest.stored !== undefined) {
+    try {
+      const stored = writeProgress(best);
+      localStorage.setItem(PROGRESS_STORE, stored);
+
+      return { best, stored };
+    } catch {
+      // Keep playing with the in-memory record.
+    }
+  }
+
+  return { best, stored: latest.stored };
 }
 
 export default function App() {
   const parks = useMemo(() => makeParks(), []);
-  const [boot] = useState(initial);
-  const [best, setBest] = useState<Progress>(boot.best);
-  const [notice, setNotice] = useState(boot.notice);
+  const [records, setRecords] = useState(() => loadRecords());
+  const { best } = records;
+
+  const [notice, setNotice] = useState(() =>
+    records.unreadable
+      ? "Saved records were unreadable. Your parks are ready for a fresh line."
+      : "",
+  );
+
   const [level, setLevel] = useState(0);
   const [angle, setAngle] = useState(DEFAULT_LAUNCH.angle);
   const [strength, setStrength] = useState(DEFAULT_LAUNCH.strength);
@@ -74,14 +112,6 @@ export default function App() {
   const running = state.status === "rolling";
   const { previous, previousTrail } = compare(lines, state.status, angle, strength);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROGRESS_STORE, writeProgress(best));
-    } catch {
-      // localStorage failure is not critical - game works without persistence
-    }
-  }, [best]);
-
   function report(r: Report, trail?: RunView["trail"]) {
     setState((prev) =>
       prev.status === r.status && prev.rings === r.rings && r.status === "rolling" ? prev : r,
@@ -93,13 +123,7 @@ export default function App() {
     }
 
     if (r.status === "landed") {
-      setBest((old) => {
-        const current = old[level];
-
-        return current && current.time <= r.time
-          ? old
-          : { ...old, [level]: { angle, strength, time: r.time } };
-      });
+      setRecords(recordLanding(records, level, { angle, strength, time: r.time }));
     }
   }
 

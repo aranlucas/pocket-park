@@ -1,5 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import type { Progress } from "../src/progress";
 
 test("hint, pause, landing and reload preserve a real best score", async ({
   app,
@@ -76,4 +77,57 @@ test("held Space preserves playback until a new press and Escape resets", async 
   await screen.getByRole("button", { name: "Resume", exact: true }).focus();
   await browser.keyboard.press("Escape");
   await expect(browser.locator(".result")).toContainText("Collect every ring");
+});
+
+test("an older tab respects faster times and cleared records when landing", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await app.open("/");
+  await expect(browser.locator(".best")).toHaveText("Best: —");
+
+  const saveInAnotherTab = (best: Progress) =>
+    browser.evaluate((records) => {
+      const tab = window.open();
+
+      if (!tab) {
+        throw new Error("Could not open the second tab");
+      }
+
+      tab.localStorage.setItem(
+        "pocket-park.best.v1",
+        JSON.stringify({ version: 1, best: records }),
+      );
+      tab.close();
+
+      return null;
+    }, best);
+
+  const faster = { angle: 30, strength: 15, time: 1 };
+  const otherPark = { angle: 24, strength: 12, time: 3 };
+  await saveInAnotherTab({ 0: faster, 4: otherPark });
+  await screen.getByRole("button", { name: "Show a hint" }).click();
+  const launch = screen.getByRole("button", { name: "Take the line" });
+  await launch.click();
+  await screen.getByRole("button", { name: "Restart", exact: true }).click();
+  await launch.click();
+  await expect(browser.locator(".result")).toContainText("Lovely line.", { timeout: 15_000 });
+  await expect(browser.locator(".best")).toHaveText("Best: 1.00s");
+  await browser.reload();
+  await expect(browser.locator(".best")).toHaveText("Best: 1.00s");
+  const lastPark = screen.getByRole("button", { name: "Park 5: Last little leap" });
+  await expect(lastPark.getByLabel("Completed")).toBeVisible();
+
+  await saveInAnotherTab({ 1: otherPark });
+  await screen.getByRole("button", { name: "Show a hint" }).click();
+  await launch.click();
+  await expect(browser.locator(".result")).toContainText("Lovely line.", { timeout: 15_000 });
+  const run = await browser.locator(".run-times strong").textContent();
+  await browser.reload();
+  await expect(browser.locator(".best")).toHaveText((run ?? "").replace("This run", "Best"));
+  await expect(lastPark.getByLabel("Completed")).toHaveCount(0);
+  await expect(
+    screen.getByRole("button", { name: /Park 2:/ }).getByLabel("Completed"),
+  ).toBeVisible();
 });
