@@ -32,9 +32,18 @@ export function Playfield({
   const preview = useMemo(() => simulate(park, angle, strength).trail, [park, angle, strength]);
   useEffect(() => {
     report.current = onReport;
-    stopped.current = paused;
-    playback.current?.setPaused(paused);
-  }, [onReport, paused]);
+  }, [onReport]);
+  useEffect(() => {
+    function syncPause() {
+      stopped.current = paused || document.hidden;
+      playback.current?.setPaused(stopped.current);
+    }
+
+    syncPause();
+    document.addEventListener("visibilitychange", syncPause);
+
+    return () => document.removeEventListener("visibilitychange", syncPause);
+  }, [paused]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
 

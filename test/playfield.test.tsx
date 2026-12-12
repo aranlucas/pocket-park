@@ -6,6 +6,7 @@ import { World } from "planck";
 import App from "@/app.tsx";
 import { Playfield } from "@/playfield.tsx";
 import type { Report } from "@/playback.ts";
+import { PROGRESS_STORE } from "@/progress.ts";
 import { makeParks } from "@/parks.ts";
 
 const park = makeParks()[0];
@@ -70,10 +71,19 @@ function frame(timestamp: number) {
   });
 }
 
+function setHidden(hidden: boolean) {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  fireEvent(document, new Event("visibilitychange"));
+}
+
 function finishLaunch() {
   fireEvent.click(screen.getByRole("button", { name: "Take the line" }));
 
-  for (let timestamp = 0; timestamp <= 13_000 && frames.size; timestamp += 50) {
+  finishFrames(0);
+}
+
+function finishFrames(start: number) {
+  for (let timestamp = start; timestamp <= start + 13_000 && frames.size; timestamp += 50) {
     frame(timestamp);
   }
 
@@ -181,6 +191,54 @@ test("pause cancels drawing and physics; resume does not catch up paused time", 
   expect(steps).toHaveBeenCalledTimes(stepsBeforePause);
   frame(10_020);
   expect(steps.mock.calls.length).toBeGreaterThan(stepsBeforePause);
+});
+
+test("returning to a hidden shot resumes from the same physics step", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  const steps = vi.spyOn(World.prototype, "step");
+  const props = { park, angle: 24, strength: 14, attempt: 1, onReport: vi.fn() };
+  renderUI(<Playfield {...props} paused={false} />);
+  frame(0);
+  frame(20);
+  const before = steps.mock.calls.length;
+  setHidden(true);
+  setHidden(false);
+  frame(60_000);
+  expect(steps).toHaveBeenCalledTimes(before);
+  frame(60_020);
+  expect(steps.mock.calls.length).toBeGreaterThan(before);
+});
+
+test("a backgrounded retry cannot finish hidden or override a manual pause", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  renderUI(<App />);
+  finishLaunch();
+  const writes = vi.spyOn(Storage.prototype, "setItem");
+  fireEvent.click(screen.getByRole("button", { name: "Show a hint" }));
+  fireEvent.click(screen.getByRole("button", { name: "Take the line" }));
+  frame(0);
+  frame(50);
+  setHidden(true);
+  expect(frames.size).toBe(0);
+  setHidden(false);
+  expect(frames.size).toBe(1);
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  setHidden(true);
+  setHidden(false);
+  expect(frames.size).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  finishFrames(60_000);
+  expect(screen.getByText("This run: 2.58s")).toBeDefined();
+  expect(screen.getByText("1/3 rings · Missed")).toBeDefined();
+  setHidden(true);
+  setHidden(false);
+  expect(frames.size).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  const push = screen.getByRole<HTMLInputElement>("slider", { name: "Push strength" });
+  expect(push.value).toBe("12");
+  fireEvent.click(screen.getByRole("button", { name: "Undo tweak" }));
+  expect(push.value).toBe("14");
+  expect(writes).toHaveBeenCalledExactlyOnceWith(PROGRESS_STORE, expect.any(String));
 });
 
 test("a long active-frame gap advances at most six fixed steps", () => {
