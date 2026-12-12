@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Playfield } from "./playfield";
+import type { RunView } from "./physics";
 import type { Report } from "./playback";
 import { makeParks } from "./parks";
 import { PROGRESS_STORE, readProgress, writeProgress } from "./progress";
@@ -7,11 +8,26 @@ import type { Progress } from "./progress";
 import { LAUNCH_ANGLE, PUSH_STRENGTH } from "./rules";
 import { RunResult } from "./run-result";
 
+const HINT_NOTICE = "Reference line loaded. Try it, then see how small changes reshape the flight.";
 const DEFAULT_LAUNCH = { angle: 24, strength: 12 };
 
 interface HistoryEntry {
   angle: number;
   strength: number;
+}
+
+interface FinishedLine extends HistoryEntry {
+  status: "landed" | "missed";
+  rings: number;
+  trail: RunView["trail"];
+}
+
+function compare(lines: FinishedLine[], status: Report["status"], angle: number, strength: number) {
+  // A finished run is still on the canvas until the player starts a new line.
+  const previous = lines.at(status === "landed" || status === "missed" ? -2 : -1);
+  const sameLaunch = previous?.angle === angle && previous.strength === strength;
+
+  return { previous, previousTrail: sameLaunch ? undefined : previous?.trail };
 }
 
 interface InitialState {
@@ -43,6 +59,7 @@ export default function App() {
   const [strength, setStrength] = useState(DEFAULT_LAUNCH.strength);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [lines, setLines] = useState<FinishedLine[]>([]);
 
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -55,6 +72,7 @@ export default function App() {
 
   const park = parks[level];
   const running = state.status === "rolling";
+  const { previous, previousTrail } = compare(lines, state.status, angle, strength);
 
   useEffect(() => {
     try {
@@ -64,10 +82,15 @@ export default function App() {
     }
   }, [best]);
 
-  function report(r: Report) {
+  function report(r: Report, trail?: RunView["trail"]) {
     setState((prev) =>
       prev.status === r.status && prev.rings === r.rings && r.status === "rolling" ? prev : r,
     );
+
+    if (trail && (r.status === "landed" || r.status === "missed")) {
+      const line: FinishedLine = { angle, strength, status: r.status, rings: r.rings, trail };
+      setLines((old) => [...old.slice(-1), line]);
+    }
 
     if (r.status === "landed") {
       setBest((old) => {
@@ -81,6 +104,10 @@ export default function App() {
   }
 
   function reset() {
+    if (notice === HINT_NOTICE) {
+      setNotice("");
+    }
+
     setAttempt(0);
     setPaused(false);
     setState({ status: "ready", rings: 0, time: 0 });
@@ -102,6 +129,7 @@ export default function App() {
     setAngle(DEFAULT_LAUNCH.angle);
     setStrength(DEFAULT_LAUNCH.strength);
     setHistory([]);
+    setLines([]);
     reset();
     setNotice("");
   }
@@ -178,9 +206,32 @@ export default function App() {
             strength={strength}
             attempt={attempt}
             paused={paused}
+            previousTrail={previousTrail}
             onReport={report}
           />
         </div>
+        {previous && (
+          <div className="comparison" role="group" aria-label="Previous line">
+            <div className="line-summary" id="previous-line">
+              <strong>Previous</strong>
+              <span>
+                {previous.angle}° · Push {previous.strength.toFixed(1)}
+              </span>
+              <span>
+                {previous.rings}/{park.rings.length} rings ·{" "}
+                {previous.status === "landed" ? "Landed" : "Missed"}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-describedby="previous-line"
+              disabled={running || !previousTrail}
+              onClick={() => tweak(previous.angle, previous.strength)}
+            >
+              Restore
+            </button>
+          </div>
+        )}
         <div className="controls">
           <label>
             Launch angle <strong>{angle}°</strong>
@@ -290,9 +341,7 @@ export default function App() {
             disabled={running}
             onClick={() => {
               tweak(park.solution.angle, park.solution.strength);
-              setNotice(
-                "Reference line loaded. Try it, then see how small changes reshape the flight.",
-              );
+              setNotice(HINT_NOTICE);
             }}
           >
             Show a hint

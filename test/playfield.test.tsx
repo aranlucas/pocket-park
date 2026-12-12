@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, render as renderUI } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderUI, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
 import { World } from "planck";
+import App from "@/app.tsx";
 import { Playfield } from "@/playfield.tsx";
 import type { Report } from "@/playback.ts";
 import { makeParks } from "@/parks.ts";
@@ -54,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -67,6 +69,56 @@ function frame(timestamp: number) {
     }
   });
 }
+
+function finishLaunch() {
+  fireEvent.click(screen.getByRole("button", { name: "Take the line" }));
+
+  for (let timestamp = 0; timestamp <= 13_000 && frames.size; timestamp += 50) {
+    frame(timestamp);
+  }
+
+  expect(frames.size).toBe(0);
+}
+
+test("a completed retry keeps the first result for comparison and undoable restore", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  renderUI(<App />);
+  finishLaunch();
+  fireEvent.click(screen.getByRole("button", { name: "Show a hint" }));
+  expect(screen.getByText("24° · Push 12.0")).toBeDefined();
+  expect(screen.getByText("1/3 rings · Missed")).toBeDefined();
+
+  finishLaunch();
+  expect(screen.getByText("This run: 2.58s")).toBeDefined();
+  expect(screen.getByText("1/3 rings · Missed")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  const push = screen.getByRole<HTMLInputElement>("slider", { name: "Push strength" });
+  expect(push.value).toBe("12");
+  expect(frames.size).toBe(0);
+  expect(screen.getByText("24° · Push 14.0")).toBeDefined();
+  expect(screen.getByText("3/3 rings · Landed")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Undo tweak" }));
+  expect(push.value).toBe("14");
+});
+
+test("an interrupted retry preserves the previous launch only within its park", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  renderUI(<App />);
+  finishLaunch();
+  const angle = screen.getByRole<HTMLInputElement>("slider", { name: "Launch angle" });
+  fireEvent.change(angle, { target: { value: "35" } });
+  fireEvent.click(screen.getByRole("button", { name: "Take the line" }));
+  frame(0);
+  frame(50);
+  const restore = screen.getByRole<HTMLButtonElement>("button", { name: "Restore" });
+  expect(restore.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+  fireEvent.click(restore);
+  expect(angle.value).toBe("24");
+  expect(screen.getByText("1/3 rings · Missed")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Park 2: High tide" }));
+  expect(screen.queryByRole("group", { name: "Previous line" })).toBeNull();
+});
 
 test("launch and reset reuse the preview until controls change", () => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
