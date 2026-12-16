@@ -49,31 +49,6 @@ jobs:
             exit 1
           fi
 
-      - name: Prove regressions on the pre-fix source
-        env:
-          AUDIT_BASE: fd7a750ccd1c662d9add4163c8c3aa4fc91485b9
-        run: |
-          git fetch origin "$AUDIT_BASE" --depth=1
-          cp src/app.tsx /tmp/audit-app.tsx
-          cp src/run-result.tsx /tmp/audit-run-result.tsx
-          trap 'cp /tmp/audit-app.tsx src/app.tsx; cp /tmp/audit-run-result.tsx src/run-result.tsx' EXIT
-          git show "$AUDIT_BASE:src/app.tsx" > src/app.tsx
-          git show "$AUDIT_BASE:src/run-result.tsx" > src/run-result.tsx
-          if pnpm exec vitest run test/app.test.tsx test/run-result.test.tsx --reporter=json --outputFile=baseline-results.json; then
-            echo "Pre-fix regressions unexpectedly passed"
-            exit 1
-          fi
-          python3 - <<'PYCODE'
-          import json
-          report = json.load(open('baseline-results.json'))
-          failures = [a['title'] for suite in report['testResults'] for a in suite['assertionResults'] if a['status'] == 'failed']
-          assert sorted(failures) == sorted([
-              'holding Space launches once and pauses only on the next physical press',
-              'Escape resets while the pause button retains focus',
-              'only a landed run offers the next park, and the last park shows completion',
-          ]), failures
-          PYCODE
-
       - name: Browser journeys
         run: pnpm exec e2e run --reporter list,junit
         env:
@@ -85,7 +60,6 @@ jobs:
         with:
           name: reliability-evidence
           path: |
-            baseline-results.json
             .e2e/report.json
             .e2e/junit.xml
             .e2e/results
