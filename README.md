@@ -8,7 +8,7 @@ After a launch finishes, adjust the controls to compare the new preview with the
 
 ## Local development
 
-Requires **Node 24.8+** and **pnpm 12.14.0** (see [package.json](package.json)). No account, key, model download or external service is needed.
+Use the Node version in [.node-version](.node-version) and the pnpm version pinned in [package.json](package.json). No account, key, model download or external service is needed.
 
 ```sh
 pnpm install --frozen-lockfile
