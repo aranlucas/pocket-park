@@ -24,10 +24,21 @@ interface RunResultProps {
   readonly hasNext: boolean;
   readonly totalRings: number;
   readonly best: ProgressEntry | undefined;
+  readonly canRestoreBest: boolean;
+  readonly onRestoreBest: () => void;
   readonly onNext: () => void;
 }
 
-export function RunResult({ state, paused, hasNext, totalRings, best, onNext }: RunResultProps) {
+export function RunResult({
+  state,
+  paused,
+  hasNext,
+  totalRings,
+  best,
+  canRestoreBest,
+  onRestoreBest,
+  onNext,
+}: RunResultProps) {
   return (
     <div className={`result ${state.status === "landed" ? "landed" : ""}`} role="status">
       <span
@@ -54,6 +65,11 @@ export function RunResult({ state, paused, hasNext, totalRings, best, onNext }: 
         {state.status === "landed" && <strong>This run: {state.time.toFixed(2)}s</strong>}
         <span className="best">Best: {best ? `${best.time.toFixed(2)}s` : "—"}</span>
       </div>
+      {best && (
+        <button type="button" disabled={!canRestoreBest} onClick={onRestoreBest}>
+          Restore best line
+        </button>
+      )}
       {state.status === "landed" && hasNext && (
         <button type="button" className="next" onClick={onNext}>
           Next park

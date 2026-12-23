@@ -29,6 +29,7 @@ test("hint, pause, landing and reload preserve a real best score", async ({
   await screen.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(browser.locator(".result")).toContainText("Lovely line.", { timeout: 15_000 });
   await expect(screen.getByRole("img", { name: "3 of 3 rings collected" })).toBeVisible();
+  const firstRun = await browser.locator(".run-times strong").textContent();
   const best = (await browser.locator(".best").textContent()) ?? "";
   expect(best).toMatch(/^Best: \d+\.\d{2}s$/);
   await app.open("/");
@@ -39,6 +40,17 @@ test("hint, pause, landing and reload preserve a real best score", async ({
   await screen.getByRole("button", { name: "Show a hint" }).click();
   await screen.getByRole("button", { name: "Undo tweak" }).click();
   await expect(screen.getByRole("slider", { name: "Push strength" })).toHaveValue("12");
+  const angle = screen.getByRole("slider", { name: "Launch angle" });
+  await angle.focus();
+  await browser.keyboard.press("ArrowRight");
+  await expect(angle).toHaveValue("25");
+  await screen.getByRole("button", { name: "Restore best line" }).click();
+  await expect(angle).toHaveValue("24");
+  await expect(screen.getByRole("slider", { name: "Push strength" })).toHaveValue("14");
+  await screen.getByRole("button", { name: "Take the line" }).click();
+  await expect(browser.locator(".run-times strong")).toHaveText(firstRun ?? "", {
+    timeout: 15_000,
+  });
   await screen.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(browser.locator(".result")).toContainText("Collect every ring");
 });

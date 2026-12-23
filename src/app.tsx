@@ -22,6 +22,15 @@ interface FinishedLine extends HistoryEntry {
   trail: RunView["trail"];
 }
 
+function canRestoreBest(
+  best: ProgressEntry | undefined,
+  running: boolean,
+  angle: number,
+  strength: number,
+) {
+  return !!best && !running && (angle !== best.angle || strength !== best.strength);
+}
+
 function compare(lines: FinishedLine[], status: Report["status"], angle: number, strength: number) {
   // A finished run is still on the canvas until the player starts a new line.
   const previous = lines.at(status === "landed" || status === "missed" ? -2 : -1);
@@ -109,6 +118,7 @@ export default function App() {
   });
 
   const park = parks[level];
+  const bestLine = best[level];
   const running = state.status === "rolling";
   const { previous, previousTrail } = compare(lines, state.status, angle, strength);
 
@@ -334,7 +344,9 @@ export default function App() {
           paused={paused}
           hasNext={level < parks.length - 1}
           totalRings={park.rings.length}
-          best={best[level]}
+          best={bestLine}
+          canRestoreBest={canRestoreBest(bestLine, running, angle, strength)}
+          onRestoreBest={() => tweak(bestLine.angle, bestLine.strength)}
           onNext={() => changePark(level + 1)}
         />
         <footer>

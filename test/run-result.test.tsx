@@ -17,6 +17,8 @@ test("only a landed run offers the next park, and the last park shows completion
       hasNext={true}
       totalRings={3}
       best={best}
+      canRestoreBest={false}
+      onRestoreBest={vi.fn()}
       onNext={onNext}
     />,
   );
@@ -32,6 +34,8 @@ test("only a landed run offers the next park, and the last park shows completion
       hasNext={false}
       totalRings={3}
       best={best}
+      canRestoreBest={false}
+      onRestoreBest={vi.fn()}
       onNext={onNext}
     />,
   );
@@ -45,6 +49,8 @@ test("only a landed run offers the next park, and the last park shows completion
       hasNext={true}
       totalRings={3}
       best={best}
+      canRestoreBest={false}
+      onRestoreBest={vi.fn()}
       onNext={onNext}
     />,
   );
@@ -59,6 +65,8 @@ test("ring totals follow the active park", () => {
       hasNext={true}
       totalRings={2}
       best={undefined}
+      canRestoreBest={false}
+      onRestoreBest={vi.fn()}
       onNext={vi.fn()}
     />,
   );
