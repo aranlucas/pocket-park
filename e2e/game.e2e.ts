@@ -1,6 +1,19 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import type { Progress } from "../src/progress";
+import vercel from "../vercel.json" with { type: "json" };
+
+test("preview serves the deployed Content-Security-Policy", async ({ app, browser }) => {
+  await app.open("/");
+
+  const policy = await browser.evaluate(async () =>
+    (await fetch("/")).headers.get("Content-Security-Policy"),
+  );
+
+  expect(policy).toBe(
+    vercel.headers[0].headers.find(({ key }) => key === "Content-Security-Policy")?.value ?? "",
+  );
+});
 
 test("hint, pause, landing and reload preserve a real best score", async ({
   app,

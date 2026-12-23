@@ -30,7 +30,7 @@ Run `pnpm run check:ci` for lint, formatting, Vitest, TypeScript, a production b
 
 The production build generates a service worker. After a successful load and activation at the preview origin, the app can reopen there without a network connection, subject to browser storage and service-worker availability. Dev mode does not install the offline cache. Registration failure is silent; test activation, updates and disconnected reload in a browser before relying on offline support.
 
-Vercel is the configured deployment target: `pnpm build` produces `dist/`, and [vercel.json](vercel.json) defines security headers. Local preview does not reproduce those headers.
+Vercel is the configured deployment target: `pnpm build` produces `dist/`, and [vercel.json](vercel.json) defines security headers. Vite preview serves the same headers from that file.
 
 ## Rationale and further reading
 
