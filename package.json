@@ -12,6 +12,7 @@
     "build": "pnpm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "check": "pnpm run lint && pnpm run format:check && pnpm run test && pnpm run build",
+    "check:ci": "pnpm run check && pnpm run test:browser:install && E2E_TELEMETRY_DISABLED=1 pnpm exec e2e run --reporter list,junit",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt --write",

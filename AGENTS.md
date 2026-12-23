@@ -1,3 +1,7 @@
+## Verification
+
+Run `pnpm run check:ci` for lint, formatting, Vitest, TypeScript, a production build, Chromium installation and browser journeys against the build. Allow about 25 seconds with Chromium cached. It skips hosted artifact uploads and deployment checks. On Linux, run `pnpm run test:browser:install --with-deps` first if system libraries are missing.
+
 ## Scripts: native first
 
 Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs`) or a package script that runs one, take the first rung that works:

@@ -111,6 +111,39 @@ test("a completed retry keeps the first result for comparison and undoable resto
   expect(push.value).toBe("14");
 });
 
+test("restoring the best line is undoable and reproduces the landing on demand", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  renderUI(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Show a hint" }));
+  finishLaunch();
+  expect(screen.getByText("This run: 2.58s")).toBeDefined();
+
+  const restore = screen.getByRole<HTMLButtonElement>("button", { name: "Restore best line" });
+  const angle = screen.getByRole<HTMLInputElement>("slider", { name: "Launch angle" });
+  const push = screen.getByRole<HTMLInputElement>("slider", { name: "Push strength" });
+  expect(restore.disabled).toBe(true);
+  fireEvent.change(angle, { target: { value: "35" } });
+  fireEvent.change(push, { target: { value: "12" } });
+  fireEvent.click(restore);
+  expect(angle.value).toBe("24");
+  expect(push.value).toBe("14");
+  expect(frames.size).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Undo tweak" }));
+  expect(angle.value).toBe("35");
+  expect(push.value).toBe("12");
+  fireEvent.click(restore);
+  finishLaunch();
+  expect(screen.getByText("This run: 2.58s")).toBeDefined();
+});
+
+test("a saved best without launch settings cannot be restored", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
+  localStorage.setItem(PROGRESS_STORE, '{"version":1,"best":{"0":{"time":2}}}');
+  renderUI(<App />);
+  expect(screen.getByText(/Saved records were unreadable/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Restore best line" })).toBeNull();
+});
+
 test("an interrupted retry preserves the previous launch only within its park", () => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(canvasContext());
   renderUI(<App />);
