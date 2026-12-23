@@ -131,3 +131,23 @@ test("an older tab respects faster times and cleared records when landing", asyn
     screen.getByRole("button", { name: /Park 2:/ }).getByLabel("Completed"),
   ).toBeVisible();
 });
+
+test("offline installation caches only the preferred Fraunces font", async ({ app, browser }) => {
+  await app.open("/");
+
+  const fonts = await browser.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+
+    const requests = await Promise.all(
+      (await caches.keys()).map(async (name) => (await caches.open(name)).keys()),
+    );
+
+    return requests
+      .flat()
+      .map((request) => new URL(request.url).pathname)
+      .filter((path) => path.includes("fraunces"));
+  });
+
+  expect(fonts).toHaveLength(1);
+  expect(fonts[0]).toMatch(/\.woff2$/);
+});

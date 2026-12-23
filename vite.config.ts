@@ -10,6 +10,7 @@ export default defineConfig({
       workbox: {
         cacheId: "pocket-park",
         globPatterns: ["**/*"],
+        globIgnores: ["**/node_modules/**", "**/fraunces-*.woff"],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
