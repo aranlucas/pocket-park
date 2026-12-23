@@ -22,11 +22,11 @@ Open the URL printed by the dev command: normally **https://pocket-park.localhos
 Installation enables the Git hooks. The pre-commit hook lints and formats staged files. The pre-push hook runs `pnpm run check`.
 
 ```sh
-pnpm run check
+pnpm run check:ci
 pnpm run preview
 ```
 
-The `check` command runs the same lint, formatting, Vitest, TypeScript and production build checks as CI. The unit tests exercise real Planck physics and React lifecycle behavior with jsdom and a canvas command recorder.
+Run `pnpm run check:ci` for lint, formatting, Vitest, TypeScript, a production build, Chromium installation and browser journeys against the build. Allow about 25 seconds with Chromium cached. It skips hosted artifact uploads and deployment checks. On Linux, run `pnpm run test:browser:install --with-deps` first if system libraries are missing. The unit tests exercise real Planck physics and React lifecycle behavior with jsdom and a canvas command recorder.
 
 The production build generates a service worker. After a successful load and activation at the preview origin, the app can reopen there without a network connection, subject to browser storage and service-worker availability. Dev mode does not install the offline cache. Registration failure is silent; test activation, updates and disconnected reload in a browser before relying on offline support.
 
@@ -44,13 +44,4 @@ Planck supplies Box2D-derived collisions and fixed stepping without importing it
 
 CI also runs deterministic browser journeys with pinned `e2e` and `@e2e-dev/web` against the production preview. These tests require no model or credentials; reports and failure artifacts are uploaded as `reliability-evidence`. See [the behavior audit](docs/reliability-audit.md) for findings and coverage limits.
 
-To run the browser journeys locally on Linux, use the Node version in [.node-version](.node-version) and run:
-
-```sh
-pnpm install --frozen-lockfile
-pnpm run build
-pnpm run test:browser:install --with-deps
-E2E_TELEMETRY_DISABLED=1 pnpm exec e2e run --reporter list,junit
-```
-
-On macOS, omit `--with-deps`. The install command uses the Playwright CLI bundled with the pinned browser engine. Reports are written to `.e2e/`; the runner starts and stops its own production preview.
+The browser runner starts and stops its own preview and writes reports to `.e2e/`.
