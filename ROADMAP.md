@@ -2,19 +2,6 @@
 
 Proposed 2026-10-26. Priorities are ordered below; acceptance criteria describe future behavior.
 
-## 1. Compare the last two attempts
-
-Keep the prior attempt's launch settings and a lightweight visual trace available beside the current attempt. Let the player deliberately restore the earlier settings.
-
-Acceptance:
-
-- The comparison labels angle, push, rings collected and finish outcome.
-- Both traces come from the same physics and park version.
-- Restoring settings does not start playback unexpectedly.
-- Reduced-motion and keyboard users can understand the result without replaying animation.
-
-Observe players trying to improve one park. Look for fewer random changes and clearer explanations of why an attempt worked.
-
 ## 2. Keep a favorite solution
 
 Allow an explicit local bookmark of a successful launch, with a name and versioned park identity. Show when storage fails and offer retry or export before implying it is saved.
