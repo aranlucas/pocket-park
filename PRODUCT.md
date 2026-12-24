@@ -26,7 +26,7 @@ Short sessions on desktop or mobile, without accounts or an external service. Sc
 
 Keep the art faithful to simulated geometry and the preview faithful to the launch. The violet/chalk/coral palette and rounded heavy serif silhouette are intentional; Fraunces was chosen for fidelity to the original concept. Mint marks success and progression. Pair visual state with labeled controls, focus indicators and status text.
 
-No network leaderboard, analytics, audio, gamepad support or replay export is part of the current prototype. Future priorities and acceptance criteria are in the [roadmap](ROADMAP.md).
+No network leaderboard, analytics, audio, gamepad support or replay export is part of the current prototype.
 
 ## Evidence on Hand
 
