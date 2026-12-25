@@ -1,74 +1,117 @@
 ---
 name: verify
-description: Verify Pocket Park by playing the production build in a headless browser. Launch a ball, land it, check best times, undo, pause and offline play. Use before shipping a change to physics, controls, progress or the service worker; skip for docs-only or test-only changes.
+description: Verify Pocket Park by playing the production build in a headless browser. Land and miss launches in all five parks, pause, undo, check saved best times and offline play. Use before shipping a change to physics, drawing, controls, progress or the service worker; skip for docs-only or test-only changes.
 ---
 
 # Verify Pocket Park
 
 `check:ci` in `AGENTS.md` covers the suites. This plays the built game. No secrets are needed.
 
+Run everything from the repository root in one zsh or bash shell. Needs `pnpm`, `jq`, `lsof` and Google Chrome.
+
 ## Launch
 
-Port 4173 must be free; the `e2e` suite uses it too.
+The run builds a copy of your working tree, without ignored files and `.env*`, in a folder of its own, with an empty home folder and none of your shell's variables. The checkout stays untouched and two runs can go side by side. Only this step uses the network, for packages.
 
 ```sh
-OUT=$(mktemp -d); echo $OUT
-pnpm install --frozen-lockfile && pnpm build
-node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort > $OUT/app.log 2>&1 & echo $! > $OUT/app.pid
-curl -s -o /dev/null -w '%{http_code}\n' --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4173/
-pw() { (cd $OUT && npx -y @playwright/cli@latest -s=pocket-park "$@"); }
-tap() { pw --raw click "getByRole('button', { name: '$1', exact: true })"; }
-look() { pw --raw eval '() => [".result", ".best", ".notice"].map(s => document.querySelector(s)?.textContent).join(" | ")'; }
-wait_for() { pw --raw run-code "async page => page.locator('.result', { hasText: '$1' }).waitFor({ timeout: 20000 })"; }
-pw open http://127.0.0.1:4173/
+REPO=$PWD NAME=verify.pocket-park URL= CHECKED= PROXY_PORT= SUMS= EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}
+RUN=$(mktemp -d) && RUN=$(cd "$RUN" && pwd -P) || RUN=
+COPY=$RUN/app
+clean_env() { [ -n "$RUN" ] && env -i PATH="$PATH" HOME="$RUN/home" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 HUSKY=0 PORTLESS_STATE_DIR="$RUN/portless" PORTLESS_HTTPS=0 PORTLESS_SYNC_HOSTS=0 PORTLESS_PORT="$PROXY_PORT" "$@" < /dev/null; }
+list_sources() { (cd "${REPO:?}" && comm -23 <(git -c core.quotePath=false ls-files -co --exclude-standard | sort -u) <(git -c core.quotePath=false ls-files -d | sort -u) | grep -vE '(^|/)\.env[^/]*$'); }
+sum_sources() { list_sources | (cd "${1:?}" && tr '\n' '\0' | xargs -0 shasum 2> /dev/null); }
+unused_port() { node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+run_portless() { clean_env "$COPY/node_modules/.bin/portless" "$@"; }
+serve_copy() { cd "$COPY" && run_portless run --no-worktree --name $NAME node_modules/.bin/vite preview; }
+launch() {
+  [ -n "$RUN" ] && [ -n "$EVIDENCE" ] && grep -qs '"name": "pocket-park"' "$REPO/package.json" || { echo "STOP: not in the repository root, or no temporary folder"; return 1; }
+  : > "$RUN/.verify-run" && mkdir -p "$EVIDENCE" "$RUN/home" "$COPY" || return 1
+  SUMS=$(sum_sources "$REPO"); list_sources | tar -C "$REPO" -cf "$RUN/copy.tar" -T - && tar -xf "$RUN/copy.tar" -C "$COPY" || return 1
+  (cd "$COPY" && clean_env pnpm install --frozen-lockfile && clean_env pnpm build && clean_env npm install --silent --prefix "$RUN/cli" @playwright/cli@0.1.27) > "$EVIDENCE/build.log" 2>&1 || return 1
+  PROXY_PORT=$(unused_port) URL=http://$NAME.localhost:$PROXY_PORT; serve_copy > "$EVIDENCE/app.log" 2>&1 & local app=$!
+  for i in $(seq 60); do sleep 0.5; curl -sf -o /dev/null "$URL/" && return 0; kill -0 $app || return 1; done; return 1
+}
+printf 'RUN=%q REPO=%q EVIDENCE=%q\n' "$RUN" "$REPO" "$EVIDENCE"; launch; echo "launch $?"
 ```
 
-Ready when curl prints `200` and `look` says "Collect every ring" and "Best: —". A new shell needs `OUT` and the functions again; the browser session survives.
+`launch 0` means that something answers; Doctor proves that it is this app. Otherwise read `build.log` and `app.log` in `$EVIDENCE`, clean up and stop. After an edit: Clean up, then Launch, Helpers and Doctor again.
+
+## Helpers
+
+```sh
+raw_browser() { (cd "${EVIDENCE:?}" && clean_env "$RUN/cli/node_modules/.bin/playwright-cli" -s="${RUN##*/}" "$@"); }
+pw() { [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed" >&2; return 1; }; raw_browser "$@"; }
+act() { local out; out=$(pw --raw "$@" 2>&1) || { echo "FAILED: $*"; echo "$out" | head -8; return 1; }; }
+read_page() { pw --raw eval "$1" | jq -r .; }
+equal() { [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed"; return 1; }; [ "$2" = "$3" ] && echo "ok $1: $2" || { echo "FAILED: $1 is '$2', not '$3'"; return 1; }; }
+press_button() { act click "getByRole('button', { name: '$1', exact: true })"; }
+choose_park() { act click "getByRole('button', { name: 'Park $1:' })"; }
+set_slider() { act fill "getByRole('slider', { name: '$1' })" "$2"; }
+fresh_game() { act goto "$URL/" && act localstorage-clear && act reload; }
+fly_until() { press_button 'Take the line' && act run-code "async page => { await page.locator('.result', { hasText: '$1' }).waitFor({ timeout: 20000 }); }"; }
+game_line() { read_page '() => { const text = (s) => document.querySelector(s)?.textContent ?? "-"; const sliders = [...document.querySelectorAll("input[type=range]")].map((i) => i.value).join("/"); return [text(".result p"), document.querySelector(".rings").ariaLabel, text(".run-times strong"), text(".best"), sliders, "done " + [...document.querySelectorAll(".parks button")].filter((b) => b.querySelector("span")).map((b) => b.textContent[0]).join("")].join(" | "); }'; }
+game_is() { equal "$1" "$(game_line)" "$2"; }
+stayed_quiet() {
+  local seen; seen=$(pw --raw requests --static | grep -oE '(https?|wss?)://[^ ]+')
+  [ -n "$seen" ] && equal "requests to other hosts" "$(echo "$seen" | grep -vF "$URL/")" "" && equal "console problems" "$(pw --raw console warning | grep -E '^\[(ERROR|WARNING)\]')" ""
+}
+```
+
+`game_line` prints the message, the rings, this run's time, the best time, the angle and push, and the parks that are done. `fresh_game` removes the saves. Any `FAILED:` line is a finding. `stayed_quiet` covers the page since it was last loaded.
+
+## Doctor
+
+```sh
+checks() {
+  local route server
+  run_portless doctor > "$EVIDENCE/portless.txt" && [ "$(lsof -nP -t -iTCP:"$PROXY_PORT" -sTCP:LISTEN | sort -u)" = "$(cat "$RUN/portless/proxy.pid")" ] && echo "proxy is ours" &&
+    route=$(run_portless list --json | jq -er --arg h "$NAME.localhost" '.routes[] | select(.hostname == $h) | "\(.pid) \(.port)"') && ps -ww -o command= -p "${route% *}" | grep -qF "$RUN/" && echo "route is ours" &&
+    server=$(lsof -nP -t -iTCP:"${route#* }" -sTCP:LISTEN) && [ "$(lsof -nP -a -p "$server" -d cwd -Fn | grep '^n')" = "n$COPY" ] && echo "server runs in the copy" &&
+    [ "$(lsof -nP -iTCP:"${route#* },$PROXY_PORT" -sTCP:LISTEN -Fn | grep '^n' | sort -u | grep -vE '^n(127\.0\.0\.1|\[::1\]):' | wc -l | tr -d ' ')" = 0 ] && echo "servers listen on this machine only" &&
+    curl -sf "$URL/" | cmp - "$COPY/dist/index.html" && curl -sf "$URL/sw.js" | cmp - "$COPY/dist/sw.js" && echo "server has this build" &&
+    [ -n "$SUMS" ] && [ "$SUMS" = "$(sum_sources "$REPO")" ] && [ "$SUMS" = "$(sum_sources "$COPY")" ] && echo "build is current" &&
+    printf '{"browser":{"isolated":true,"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost"]}}}' > "$RUN/browser.json" &&
+    raw_browser open --config="$RUN/browser.json" "$URL/" > /dev/null && [ "$(raw_browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Pocket Park\"" ] && echo "browser shows it"
+}
+doctor() { CHECKED=; checks > "$EVIDENCE/doctor.txt" 2>&1 && CHECKED=1; cat "$EVIDENCE/doctor.txt"; [ -n "$CHECKED" ] || { echo "STOP: Doctor failed after the last line above"; return 1; }; }
+doctor
+```
+
+Expect seven lines. The checks stop at the first that fails, and every later step refuses to run until all have passed.
 
 ## Drive
 
-Physics is deterministic: the same angle and push always give the same time.
+[features/README.md](features/README.md) lists each feature. Run the files your change touches, or all three for a change to shared code, dependencies or the build.
 
-```sh
-look
-# The reference line lands: "Lovely line." and 3 of 3 rings
-tap 'Show a hint' && tap 'Take the line' && wait_for 'Lovely line.' && look
-pw screenshot --full-page --filename=landed.png
-# The best time survives a reload
-pw --raw reload && look
-# Restore the best line and pause mid-flight: "Your line is paused."
-tap 'Restore best line' && tap 'Take the line' && tap 'Pause' && look
-# Restart mid-flight: back to "Collect every ring", best time kept
-tap 'Restart' && look
-# The weakest push misses: "A little off-line", best time kept
-pw --raw fill "getByRole('slider', { name: 'Push strength' })" 8 && tap 'Take the line'
-wait_for 'A little off-line' && look
-# Offline: the game still loads with its best time
-pw network-state-set offline && pw --raw reload && look && pw network-state-set online
-# Phone: true means no sideways scroll
-pw resize 390 844
-pw --raw eval '() => document.documentElement.scrollWidth <= innerWidth'
-pw screenshot --full-page --filename=phone.png
-pw console warning
-```
+## Evidence
 
-Open both screenshots: the first shows the flight arc through all three rings.
-
-Then try to break your change:
-
-- After a physics or park change, land the hint line in all five parks (`tap 'Park 2: ...'`, names in `src/park-layouts.ts`). A hint that misses is a bug.
-- Focus the game with `pw click h1`. **Space** launches and pauses; holding it must not flicker between the two; **Escape** resets.
-- While the ball rolls, the sliders, hint and park buttons must be disabled.
-- After a miss, `tap Restore` brings the old angle and push back without launching, and `tap 'Undo tweak'` reverses it.
-- Run `pw localstorage-set pocket-park.best.v1 bad` and reload. Expect "Saved records were unreadable." and a playable park.
-- Open a second tab (`pw tab-new http://127.0.0.1:4173/`), land there, then land in the first tab. The faster time must win.
+Everything goes in `$EVIDENCE`, outside the repository. Open every screenshot: text checks pass on a blank canvas too.
 
 ## Clean up
 
+In a new shell, paste the `RUN=… REPO=… EVIDENCE=…` line that Launch printed first.
+
 ```sh
-pw close; kill $(cat $OUT/app.pid)
+list_ours() {
+  { ps -axww -o pid=,ppid=,command=; echo "== folders"; lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null; } | RUN=${RUN:?} ME=$$ awk '
+    /^== folders$/ { folders = 1; next }
+    !folders { pid = $1; parent[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ /, ""); command[pid] = $0; if (index($0, ENVIRON["RUN"] "/")) hit[pid] = 1; next }
+    /^p/ { pid = substr($0, 2) }
+    /^n/ && index(substr($0, 2) "/", ENVIRON["RUN"] "/") == 1 { hit[pid] = 1 }
+    END { me = ENVIRON["ME"]; for (pid in hit) mine[pid] = command[pid] != command[me]; for (p = me; p > 1; p = parent[p]) mine[p] = 0; for (pid in mine) if (mine[pid]) print pid }'
+}
+clean_up() {
+  [ -n "$RUN" ] && [ -f "$RUN/.verify-run" ] || { echo "STOP: RUN is not the folder of a run"; return 1; }
+  list_ours | xargs kill 2> /dev/null; for i in $(seq 20); do [ -z "$(list_ours)" ] && break; sleep 0.5; done
+  list_ours | xargs kill -9 2> /dev/null; sleep 0.5; [ -z "$(list_ours)" ] && echo "all processes stopped" || { echo "STILL RUNNING:" $(list_ours); return 1; }
+  rm -rf "${RUN:?}" && CHECKED= && echo "run folder removed"
+  ls "$EVIDENCE"; echo "evidence: $EVIDENCE"; git -C "${REPO:?}" --no-pager status --short
+}
+clean_up
 ```
+
+`list_ours` finds processes by the run folder's unique name, in their command or as their working folder, so this also works after a crash or Ctrl-C. Keep `$EVIDENCE`. The checkout must show only your own changes.
 
 ## Report
 
-Give each step you ran, the `look` line that proves it, console errors, and the screenshot paths in `$OUT`. If the build or launch failed, quote the error from `$OUT/app.log`.
+Give each step you ran, the line that proves it, the screenshot paths and the evidence path. Not covered: the deployed site, real phones and browsers other than Chrome.
