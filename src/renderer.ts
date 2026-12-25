@@ -1,12 +1,17 @@
+import { PUCK_RADIUS } from "./physics";
 import type { RunView } from "./physics";
 
 const W = 960;
 
 const H = 450;
 
-const x = (p: number) => (p + 1) * 30;
+const SCALE = 30;
 
-const y = (p: number) => H - 85 - p * 30;
+const SURFACE_THICKNESS = 10;
+
+const x = (p: number) => (p + 1) * SCALE;
+
+const y = (p: number) => H - 85 - p * SCALE;
 
 function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
   ctx.beginPath();
@@ -79,13 +84,18 @@ function drawTerrain(ctx: CanvasRenderingContext2D, run: RunView) {
     ctx.lineTo(x(l.a.x), H + 5);
     ctx.closePath();
     ctx.fill();
+    // Clipping to the ground keeps the half of the stroke above the collision edge out of the
+    // picture, so the puck rolls on the painted surface instead of inside it.
+    ctx.save();
+    ctx.clip();
     ctx.strokeStyle = l.color === "ramp" ? "#f59383" : "#fff2c6";
-    ctx.lineWidth = 10;
-    ctx.lineCap = "butt";
+    ctx.lineWidth = SURFACE_THICKNESS * 2;
+    ctx.lineCap = "square";
     ctx.beginPath();
     ctx.moveTo(x(l.a.x), y(l.a.y));
     ctx.lineTo(x(l.b.x), y(l.b.y));
     ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -131,7 +141,7 @@ function drawRings(ctx: CanvasRenderingContext2D, run: RunView) {
 
 function drawGoal(ctx: CanvasRenderingContext2D) {
   const goalX = x(24);
-  const goalY = y(0.75);
+  const goalY = y(0.58);
 
   ctx.strokeStyle = "#d7ccef";
   ctx.lineWidth = 1.5;
@@ -160,16 +170,39 @@ function drawGoal(ctx: CanvasRenderingContext2D) {
   ctx.fill();
 }
 
-function drawPuck(ctx: CanvasRenderingContext2D, p: RunView["pose"]) {
-  const cx = x(p.x);
-  const cy = y(p.y);
+/** The puck's tilt: along its path, wheels down, also when it rolls backwards. */
+function puckTilt(trail: RunView["trail"]) {
+  const from = trail.at(-2);
+  const to = trail.at(-1);
+
+  if (!from || !to || from.x === to.x) {
+    return 0;
+  }
+
+  return Math.atan((to.y - from.y) / (to.x - from.x));
+}
+
+/** The launch starts just above the floor; until then the puck stands on it. */
+function puckPosition(run: RunView) {
+  const { pose } = run;
+
+  const floor = run.lines.find(
+    ({ a, b }) => a.y === b.y && a.y < pose.y && a.x <= pose.x && pose.x <= b.x,
+  );
+
+  return floor && run.status === "ready" ? { x: pose.x, y: floor.a.y + PUCK_RADIUS } : pose;
+}
+
+function drawPuck(ctx: CanvasRenderingContext2D, run: RunView) {
+  const p = puckPosition(run);
+  const radius = PUCK_RADIUS * SCALE;
 
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-p.angle);
+  ctx.translate(x(p.x), y(p.y));
+  ctx.rotate(-puckTilt(run.trail));
   ctx.fillStyle = "#fff2c6";
   ctx.beginPath();
-  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#f2ca65";
   ctx.beginPath();
@@ -179,11 +212,11 @@ function drawPuck(ctx: CanvasRenderingContext2D, p: RunView["pose"]) {
 
   for (const dx of [-6, 6]) {
     ctx.beginPath();
-    ctx.arc(dx, 6, 3.5, 0, Math.PI * 2);
+    ctx.arc(dx, radius - 3.5, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#b8a8d1";
     ctx.beginPath();
-    ctx.arc(dx, 6, 1.5, 0, Math.PI * 2);
+    ctx.arc(dx, radius - 3.5, 1.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#30244f";
   }
@@ -212,5 +245,5 @@ export function render(
 
   drawRings(ctx, run);
   drawGoal(ctx);
-  drawPuck(ctx, run.pose);
+  drawPuck(ctx, run);
 }
