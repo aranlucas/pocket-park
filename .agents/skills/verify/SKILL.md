@@ -29,7 +29,7 @@ launch() {
   SUMS=$(sum_sources "$REPO"); list_sources | tar -C "$REPO" -cf "$RUN/copy.tar" -T - && tar -xf "$RUN/copy.tar" -C "$COPY" || return 1
   (cd "$COPY" && clean_env pnpm install --frozen-lockfile && clean_env pnpm build && clean_env npm install --silent --prefix "$RUN/cli" @playwright/cli@0.1.27) > "$EVIDENCE/build.log" 2>&1 || return 1
   PROXY_PORT=$(unused_port) URL=http://$NAME.localhost:$PROXY_PORT; serve_copy > "$EVIDENCE/app.log" 2>&1 & local app=$!
-  for i in $(seq 60); do sleep 0.5; curl -sf -o /dev/null "$URL/" && return 0; kill -0 $app || return 1; done; return 1
+  for i in $(seq 60); do sleep 0.5; curl -sf -m 10 -o /dev/null "$URL/" && return 0; kill -0 $app || return 1; done; return 1
 }
 printf 'RUN=%q REPO=%q EVIDENCE=%q\n' "$RUN" "$REPO" "$EVIDENCE"; launch; echo "launch $?"
 ```
@@ -68,7 +68,7 @@ checks() {
     route=$(run_portless list --json | jq -er --arg h "$NAME.localhost" '.routes[] | select(.hostname == $h) | "\(.pid) \(.port)"') && ps -ww -o command= -p "${route% *}" | grep -qF "$RUN/" && echo "route is ours" &&
     server=$(lsof -nP -t -iTCP:"${route#* }" -sTCP:LISTEN) && [ "$(lsof -nP -a -p "$server" -d cwd -Fn | grep '^n')" = "n$COPY" ] && echo "server runs in the copy" &&
     [ "$(lsof -nP -iTCP:"${route#* },$PROXY_PORT" -sTCP:LISTEN -Fn | grep '^n' | sort -u | grep -vE '^n(127\.0\.0\.1|\[::1\]):' | wc -l | tr -d ' ')" = 0 ] && echo "servers listen on this machine only" &&
-    curl -sf "$URL/" | cmp - "$COPY/dist/index.html" && curl -sf "$URL/sw.js" | cmp - "$COPY/dist/sw.js" && echo "server has this build" &&
+    curl -sf -m 10 "$URL/" | cmp - "$COPY/dist/index.html" && curl -sf -m 10 "$URL/sw.js" | cmp - "$COPY/dist/sw.js" && echo "server has this build" &&
     [ -n "$SUMS" ] && [ "$SUMS" = "$(sum_sources "$REPO")" ] && [ "$SUMS" = "$(sum_sources "$COPY")" ] && echo "build is current" &&
     printf '{"browser":{"isolated":true,"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost"]}}}' > "$RUN/browser.json" &&
     raw_browser open --config="$RUN/browser.json" "$URL/" > /dev/null && [ "$(raw_browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Pocket Park\"" ] && echo "browser shows it"
@@ -93,24 +93,25 @@ In a new shell, paste the `RUN=… REPO=… EVIDENCE=…` line that Launch print
 
 ```sh
 list_ours() {
-  { ps -axww -o pid=,ppid=,command=; echo "== folders"; lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null; } | RUN=${RUN:?} ME=$$ awk '
+  { cd /; ps -axww -o pid=,ppid=,command=; echo "== folders"; lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null; } | (cd / && RUN=${RUN:?} ME=$$ awk '
     /^== folders$/ { folders = 1; next }
     !folders { pid = $1; parent[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ /, ""); command[pid] = $0; if (index($0, ENVIRON["RUN"] "/")) hit[pid] = 1; next }
-    /^p/ { pid = substr($0, 2) }
+    /^p/ { pid = substr($0, 2); folder[pid] = 1 }
     /^n/ && index(substr($0, 2) "/", ENVIRON["RUN"] "/") == 1 { hit[pid] = 1 }
-    END { me = ENVIRON["ME"]; for (pid in hit) mine[pid] = command[pid] != command[me]; for (p = me; p > 1; p = parent[p]) mine[p] = 0; for (pid in mine) if (mine[pid]) print pid }'
+    END { me = ENVIRON["ME"]; if ((me in command) + (me in folder) < 2) exit 1; for (pid in hit) mine[pid] = command[pid] != command[me] || parent[pid] == 1 || ((me in hit) == 0 && command[parent[pid]] == command[me]); for (p = me; p > 1; p = parent[p]) mine[p] = 0; for (pid in mine) if (mine[pid]) print pid }')
 }
 clean_up() {
   [ -n "$RUN" ] && [ -f "$RUN/.verify-run" ] || { echo "STOP: RUN is not the folder of a run"; return 1; }
+  list_ours > /dev/null || { echo "STOP: ps or lsof does not work here; nothing was stopped or removed"; return 1; }
   list_ours | xargs kill 2> /dev/null; for i in $(seq 20); do [ -z "$(list_ours)" ] && break; sleep 0.5; done
-  list_ours | xargs kill -9 2> /dev/null; sleep 0.5; [ -z "$(list_ours)" ] && echo "all processes stopped" || { echo "STILL RUNNING:" $(list_ours); return 1; }
-  rm -rf "${RUN:?}" && CHECKED= && echo "run folder removed"
+  list_ours | xargs kill -9 2> /dev/null; sleep 0.5; local left; left=$(list_ours) && [ -z "$left" ] && echo "all processes stopped" || { echo "STILL RUNNING:" $left; return 1; }
+  rm -rf "${RUN:?}" && CHECKED= && echo "run folder removed" || { echo "STILL THERE: $RUN"; return 1; }
   ls "$EVIDENCE"; echo "evidence: $EVIDENCE"; git -C "${REPO:?}" --no-pager status --short
 }
 clean_up
 ```
 
-`list_ours` finds processes by the run folder's unique name, in their command or as their working folder, so this also works after a crash or Ctrl-C. Keep `$EVIDENCE`. The checkout must show only your own changes.
+`list_ours` finds processes by the run folder's unique name, in their command or as their working folder, so this also works after a crash or Ctrl-C. It fails when `ps` or `lsof` does not show this shell itself, as in a sandbox that blocks them. Keep `$EVIDENCE`. The checkout must show only your own changes.
 
 ## Report
 

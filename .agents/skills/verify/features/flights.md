@@ -35,10 +35,12 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
 
    The four points of `colours` are the hubs of both wheels on the slope behind the bowl, the slope's paint just below its edge, and the air just above it. Open both screenshots. The solid line goes through the three rings. The puck stands on the slope behind the bowl with both wheels, neither inside the slope nor above it.
 
-2. Miss twice: the weakest push falls short, the strongest flies over. No park is marked, and there is no best time.
+2. Change the angle: the dotted preview moves. Then miss twice: the weakest push falls short, the strongest flies over. No park is marked, and there is no best time.
 
    ```sh
-   fresh_game
+   canvas_hash() { read_page '() => document.querySelector("canvas").toDataURL()' | shasum; }
+   fresh_game; first=$(canvas_hash); set_slider 'Launch angle' 40; second=$(canvas_hash); set_slider 'Launch angle' 24
+   equal "preview moves" "$([ "$first" != "$second" ] && echo yes)" yes; equal "preview is back" "$(canvas_hash)" "$first"
    set_slider 'Push strength' 8; fly_until 'A little off-line'; game_is "too weak" 'A little off-line. 0 of 3 rings — tweak it and try again. | 0 of 3 rings collected | - | Best: — | 24/8 | done '
    set_slider 'Push strength' 22; fly_until 'A little off-line'; game_is "too strong" 'A little off-line. 1 of 3 rings — tweak it and try again. | 1 of 3 rings collected | - | Best: — | 24/22 | done '
    act screenshot --filename=missed.png
