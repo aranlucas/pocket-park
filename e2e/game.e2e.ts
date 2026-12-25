@@ -1,5 +1,7 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { makeParks } from "../src/parks";
+import { simulate } from "../src/physics";
 import type { Progress } from "../src/progress";
 import vercel from "../vercel.json" with { type: "json" };
 
@@ -53,6 +55,42 @@ test("hint, pause, landing and reload preserve a real best score", async ({
   });
   await screen.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(browser.locator(".result")).toContainText("Collect every ring");
+});
+
+test("the landed puck stands on the slope with both wheels", async ({ app, browser, screen }) => {
+  await app.open("/");
+  await screen.getByRole("button", { name: "Show a hint" }).click();
+  await screen.getByRole("button", { name: "Take the line" }).click();
+  await expect(browser.locator(".result")).toContainText("Lovely line.", { timeout: 15_000 });
+
+  // Park 1's reference line comes to rest on the 45° slope behind the bowl.
+  const [park] = makeParks();
+  const { pose } = simulate(park, park.solution.angle, park.solution.strength);
+  const slope = { x: 25, y: 0.4 };
+  const along = (pose.x - slope.x + (pose.y - slope.y)) / 2;
+  const contact = { x: (slope.x + along + 1) * 30, y: 365 - (slope.y + along) * 30 };
+
+  /** The canvas colour, in pixels uphill from the wheels' midpoint and above the slope. */
+  const colour = (uphill: number, above: number) =>
+    browser.evaluate(
+      ([px, py]) => {
+        const canvas = document.querySelector("canvas");
+        const [r, g, b] = canvas?.getContext("2d")?.getImageData(px, py, 1, 1).data ?? [];
+
+        return `${r},${g},${b}`;
+      },
+      [
+        Math.floor(contact.x + (uphill - above) * Math.SQRT1_2),
+        Math.floor(contact.y - (uphill + above) * Math.SQRT1_2),
+      ],
+    );
+
+  const coral = "245,147,131";
+  const hub = "184,168,209";
+  expect(await colour(-6, 3.5)).toBe(hub);
+  expect(await colour(6, 3.5)).toBe(hub);
+  expect(await colour(25, -3)).toBe(coral);
+  expect(await colour(25, 3)).not.toBe(coral);
 });
 
 test("direct final-park landing celebrates only that park", async ({ app, browser, screen }) => {

@@ -26,6 +26,7 @@ function canvasContext() {
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     closePath: vi.fn(),
+    clip: vi.fn(),
     stroke: vi.fn(),
     setLineDash: vi.fn(),
     ellipse: vi.fn(),

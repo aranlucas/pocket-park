@@ -5,9 +5,12 @@ import { LAUNCH_ANGLE, PUSH_STRENGTH, MAX_RUN_TIME } from "./rules";
 
 export const FIXED_TIME_STEP = 1 / 120;
 
+export const PUCK_RADIUS = 0.28;
+
 export type Status = "ready" | "rolling" | "landed" | "missed";
 
 export interface RunView {
+  readonly status: Status;
   readonly lines: readonly {
     readonly a: Readonly<XY>;
     readonly b: Readonly<XY>;
@@ -15,7 +18,7 @@ export interface RunView {
   }[];
   readonly rings: readonly Readonly<XY>[];
   readonly trail: readonly Readonly<XY>[];
-  readonly pose: Readonly<XY & { angle: number }>;
+  readonly pose: Readonly<XY>;
   readonly hasCollectedRing: (index: number) => boolean;
 }
 
@@ -66,7 +69,7 @@ export class Run implements RunView {
       angularDamping: 0.3,
     });
 
-    this.#puck.createFixture(Circle(0.28), {
+    this.#puck.createFixture(Circle(PUCK_RADIUS), {
       density: 1,
       friction: 0.14,
       restitution: 0.05,
@@ -100,7 +103,7 @@ export class Run implements RunView {
   get pose(): RunView["pose"] {
     const { x, y } = this.#puck.getPosition();
 
-    return { x, y, angle: this.#puck.getAngle() };
+    return { x, y };
   }
 
   hasCollectedRing(index: number): boolean {
