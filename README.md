@@ -1,6 +1,10 @@
 # Pocket Park
 
-A tiny momentum puzzle with five parks and a real Box2D-derived physics simulation. Set the launch angle and push, collect all three rings and rest in the bowl.
+[Play Pocket Park](https://park.lucasarango.space/)
+
+Set the launch angle and push, then send a puck through three rings. It only counts if the puck comes to rest in the bowl. The five parks use Planck, a JavaScript port of Box2D, to simulate each run.
+
+![A coral puck arcs through three golden rings toward a mint-green bowl.](public/cover.jpg)
 
 ## Local development
 
