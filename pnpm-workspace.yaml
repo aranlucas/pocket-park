@@ -3,5 +3,5 @@ allowBuilds:
 minimumReleaseAge: 1440
 
 overrides:
-  "glob@>=11 <=14.0.5": "^14.0.6"
-  "minimatch@>=7 <11.0.8": "^11.0.8"
+  # Workbox 7 still requests glob 11, which pulls in minimatch 10.
+  "workbox-build@7.4.1>glob": "15.0.20"
