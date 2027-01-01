@@ -142,6 +142,37 @@ test("held Space preserves playback until a new press and Escape resets", async 
   await expect(browser.locator(".result")).toContainText("Collect every ring");
 });
 
+test("Space and Escape work on a fresh page and after using the controls", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await app.open("/");
+  await browser.keyboard.press("Space");
+  await expect(browser.locator(".result")).toContainText("Let it roll.");
+  await browser.keyboard.press("Escape");
+  await expect(browser.locator(".result")).toContainText("Collect every ring");
+
+  // The clicked button becomes disabled, which takes keyboard focus out of the game.
+  await screen.getByRole("button", { name: "Take the line" }).click();
+  await browser.keyboard.press("Space");
+  await expect(browser.locator(".result")).toContainText("Your line is paused.");
+  await browser.keyboard.press("Escape");
+  await expect(browser.locator(".result")).toContainText("Collect every ring");
+
+  await screen.getByRole("slider", { name: "Launch angle" }).focus();
+  await browser.keyboard.press("ArrowRight");
+  await browser.keyboard.press("Space");
+  await expect(browser.locator(".result")).toContainText("Let it roll.");
+  await browser.keyboard.press("Escape");
+
+  // A focused button keeps its own Space action.
+  await screen.getByRole("button", { name: "Show a hint" }).focus();
+  await browser.keyboard.press("Space");
+  await expect(browser.locator(".notice")).toContainText("Reference line loaded.");
+  await expect(browser.locator(".result")).toContainText("Collect every ring");
+});
+
 test("an older tab respects faster times and cleared records when landing", async ({
   app,
   browser,
