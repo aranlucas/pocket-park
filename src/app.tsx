@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Playfield } from "./playfield";
 import type { RunView } from "./physics";
 import type { Report } from "./playback";
@@ -152,7 +152,10 @@ export default function App() {
       return;
     }
 
-    setHistory((h) => [...h.slice(-19), { angle, strength }]);
+    if (a !== angle || s !== strength) {
+      setHistory((h) => [...h.slice(-19), { angle, strength }]);
+    }
+
     setAngle(a);
     setStrength(s);
     reset();
@@ -174,14 +177,14 @@ export default function App() {
     setState({ status: "rolling", rings: 0, time: 0 });
   }
 
-  function key(e: React.KeyboardEvent) {
+  const key = useEffectEvent((e: KeyboardEvent) => {
     if (e.key === "Escape") {
       reset();
 
       return;
     }
 
-    if (e.target instanceof HTMLElement && e.target.matches("input,select,button")) {
+    if (e.target instanceof HTMLElement && e.target.matches("button:enabled")) {
       return;
     }
 
@@ -198,10 +201,18 @@ export default function App() {
         setPaused((p) => !p);
       }
     }
-  }
+  });
+
+  // Focus starts on the page body and returns there when a focused control is disabled at launch.
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => key(e);
+    document.addEventListener("keydown", listener);
+
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   return (
-    <div className="game" onKeyDown={key} tabIndex={-1} role="application">
+    <div className="game" tabIndex={-1} role="application">
       <header>
         <h1>
           Pocket Park

@@ -66,3 +66,14 @@ test("Escape resets while the pause button retains focus", () => {
   fireEvent.keyDown(pause, { key: "Escape", code: "Escape" });
   expect(screen.getByText("Collect every ring and land softly in the bowl.")).toBeDefined();
 });
+
+test("undo after repeating the hint returns to the player's own settings", () => {
+  render(<App />);
+  const push = screen.getByRole<HTMLInputElement>("slider", { name: "Push strength" });
+  const hint = screen.getByRole("button", { name: "Show a hint" });
+  fireEvent.click(hint);
+  fireEvent.click(hint);
+  expect(push.value).toBe("14");
+  fireEvent.click(screen.getByRole("button", { name: "Undo tweak" }));
+  expect(push.value).toBe("12");
+});
